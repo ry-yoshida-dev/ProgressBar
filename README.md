@@ -61,7 +61,9 @@ from progress_bar import ProgressBarGroup
 
 with ProgressBarGroup() as group:
     for scene in group.report(scenes, description="Scenes"):
-        bar = group.add(total=len(scene.cameras), description=str(scene), is_leave_visible=False)
+        bar = group.add(
+            total=len(scene.cameras), description=str(scene), is_leave_visible=False
+        )
         ...
 ```
 
