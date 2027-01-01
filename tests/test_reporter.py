@@ -84,6 +84,7 @@ class TestProgressBarReporter:
 
     def test_advance_before_start_is_rejected(self) -> None:
         reporter = self._build(total=2)
+        assert reporter.completed == 0
         with pytest.raises(RuntimeError):
             reporter.advance()
 

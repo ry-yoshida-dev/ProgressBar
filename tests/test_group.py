@@ -67,6 +67,13 @@ class TestProgressBarGroup:
             with pytest.raises(ValueError):
                 bar.advance(-1)
 
+    def test_zero_step_leaves_the_bar_untouched(self) -> None:
+        with self._build() as group:
+            bar = group.add(total=2)
+            bar.advance(0)
+            assert bar.completed == 0
+            assert bar.is_active
+
     def test_finishing_a_bar_twice_is_ignored(self) -> None:
         with self._build() as group:
             bar = group.add(total=1)
