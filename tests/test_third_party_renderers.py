@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 import pytest
@@ -80,6 +81,52 @@ class TestThirdPartyRenderers:
         with renderer:
             renderer.advance(2)
         assert not renderer.is_active
+
+    @pytest.mark.parametrize(
+        ("backend", "steps", "percentage"),
+        [
+            (ProgressBarBackend.TQDM, 8, "100%"),
+            (ProgressBarBackend.TQDM, 6, "75%"),
+            (ProgressBarBackend.ALIVE_PROGRESS, 8, "100%"),
+            (ProgressBarBackend.ALIVE_PROGRESS, 6, "75%"),
+            (ProgressBarBackend.RICH, 8, "100%"),
+            (ProgressBarBackend.RICH, 6, "75%"),
+            (ProgressBarBackend.PROGRESSBAR2, 8, "100%"),
+        ],
+    )
+    def test_last_line_shows_the_steps_of_the_total(
+        self, backend: ProgressBarBackend, steps: int, percentage: str
+    ) -> None:
+        stream = self._create_stream(backend)
+        renderer = RendererFactory(RenderEnvironment(stream)).create(
+            backend, ProgressSettings(total=8, description="load")
+        )
+        with renderer:
+            renderer.advance(1)
+            renderer.advance(steps - 1)
+        text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", stream.getvalue())
+        last_line = [line for line in re.split(r"[\r\n]+", text) if line.strip()][-1]
+        assert "load" in last_line
+        assert percentage in last_line
+        assert re.search(rf"\b{steps}( of |/)8\b", last_line)
+
+    def test_brackets_in_a_description_are_no_markup(self) -> None:
+        for renderer_output in self._render_brackets():
+            assert "[red]load" in renderer_output
+
+    def _render_brackets(self) -> list[str]:
+        settings = ProgressSettings(total=1, description="[red]load")
+        streams = [self._create_stream(ProgressBarBackend.RICH) for _ in range(2)]
+        with RendererFactory(RenderEnvironment(streams[0])).create(
+            ProgressBarBackend.RICH, settings
+        ) as renderer:
+            renderer.advance()
+        with GroupRendererFactory(RenderEnvironment(streams[1])).create(
+            ProgressBarBackend.RICH
+        ) as group_renderer:
+            group_renderer.add_bar("a", settings)
+            group_renderer.advance_bar("a")
+        return [stream.getvalue() for stream in streams]
 
 
 class TestThirdPartyGroupRenderers:

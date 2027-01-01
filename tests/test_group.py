@@ -194,6 +194,29 @@ class TestProgressBarGroup:
             (bar,) = group.snapshot()
             assert bar.completed == 1
 
+    def test_report_keeps_a_total_given_by_the_caller(self) -> None:
+        with self._build() as group:
+            items = group.report([1, 2], total=5)
+            assert group.snapshot()[0].settings.total == 5
+            assert list(items) == [1, 2]
+
+    def test_events_of_unknown_bars_are_ignored(self) -> None:
+        settings = ProgressSettings(total=3)
+        group = self._build()
+        group.open_bar("early", settings)
+        with group:
+            group.open_bar("a", settings)
+            group.advance_bar("a", 2)
+            group.open_bar("a", settings)
+            group.advance_bar("b", 1)
+            group.finish_bar("b")
+            assert [bar.completed for bar in group.snapshot()] == [2]
+        group.finish_bar("a")
+        group.finish()
+
+    def test_disabled_group_lists_the_installed_backends(self) -> None:
+        assert ProgressBarBackend.PLAIN in self._build().installed_backends
+
 
 class TestProgressBarSnapshot:
     """Fractions and estimates of :class:`ProgressBarSnapshot`."""
@@ -233,3 +256,17 @@ class TestProgressBarSnapshot:
             ProgressBarSnapshot(
                 ProgressSettings(total=1), 0, 0.0
             ).estimate_remaining_seconds(minimum_fraction=2.0)
+
+    def test_more_steps_than_the_total_are_complete(self) -> None:
+        bar = ProgressBarSnapshot(ProgressSettings(total=2), 3, 10.0)
+        assert bar.fraction == 1.0
+        assert bar.estimate_remaining_seconds() == 0.0
+
+    def test_minimums_are_inclusive(self) -> None:
+        bar = ProgressBarSnapshot(ProgressSettings(total=4), 1, 10.0)
+        assert bar.estimate_remaining_seconds(0.25, 10.0) == pytest.approx(30.0)
+
+    def test_negative_minimum_time_is_rejected(self) -> None:
+        bar = ProgressBarSnapshot(ProgressSettings(total=1), 0, 0.0)
+        with pytest.raises(ValueError, match="minimum_elapsed_seconds"):
+            bar.estimate_remaining_seconds(minimum_elapsed_seconds=-1.0)

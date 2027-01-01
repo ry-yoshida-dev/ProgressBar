@@ -115,3 +115,19 @@ class TestProgressBarReporter:
     def test_negative_total_is_rejected(self) -> None:
         with pytest.raises(ValueError):
             ProgressSettings(total=-1)
+
+    def test_empty_unit_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match="unit"):
+            ProgressSettings(unit="")
+
+    def test_report_advances_a_task_already_running(self) -> None:
+        with self._build(total=5) as reporter:
+            reporter.advance(2)
+            assert list(reporter.report([1, 2, 3])) == [1, 2, 3]
+            assert reporter.is_active
+            assert reporter.completed == 5
+
+    def test_finishing_an_idle_reporter_is_ignored(self) -> None:
+        reporter = self._build()
+        reporter.finish()
+        assert not reporter.is_active

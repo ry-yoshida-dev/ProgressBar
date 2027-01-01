@@ -7,6 +7,8 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing.queues import Queue
 
+import pytest
+
 from progress_bar import (
     ProgressBarBackend,
     ProgressBarGroup,
@@ -57,6 +59,28 @@ class TestRemoteProgressBar:
         bar.finish()
         assert bar.completed == 2
         assert not bar.is_active
+
+    def test_steps_of_a_finished_bar_and_negative_steps_are_rejected(self) -> None:
+        bar = RemoteProgressBar(None, ProgressSettings(total=2))
+        with pytest.raises(ValueError, match="-1"):
+            bar.advance(-1)
+        bar.finish()
+        with pytest.raises(RuntimeError, match="finished"):
+            bar.advance()
+        assert bar.completed == 0
+
+    def test_finishing_sends_the_pending_steps_once(self) -> None:
+        queue: Queue[RemoteBarEvent | None] = multiprocessing.get_context().Queue()
+        bar = RemoteProgressBarGroup(queue).add()
+        bar.advance(3)
+        bar.finish()
+        bar.finish()
+        queue.put(None)
+        events = self._drain(queue)
+        advanced = [event for event in events if isinstance(event, RemoteBarAdvanced)]
+        assert [event.step for event in advanced] == [3]
+        assert sum(isinstance(event, RemoteBarFinished) for event in events) == 1
+        queue.close()
 
     def test_worker_bars_are_rendered_by_the_parent_group(self) -> None:
         stream = TerminalStreamStub(is_terminal=False)
