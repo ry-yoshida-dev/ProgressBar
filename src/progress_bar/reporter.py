@@ -63,6 +63,8 @@ class ProgressBarReporter:
             unit=unit,
             is_leave_visible=is_leave_visible,
         )
+        # Those of the running or latest task, whose total may come from its items.
+        self._task_settings = self._settings
         self._environment = RenderEnvironment() if environment is None else environment
         self._resolver = BackendResolver(self._environment)
         self._factory = RendererFactory(self._environment)
@@ -116,11 +118,7 @@ class ProgressBarReporter:
         RuntimeError
             If a task is already running.
         """
-        if self._renderer is not None:
-            raise RuntimeError("a task is already running")
-        renderer = self._factory.create(self._backend, self._settings)
-        renderer.start()
-        self._renderer = renderer
+        self._start(self._settings)
 
     def advance(self, step: int = 1) -> None:
         """Record completed steps.
@@ -181,11 +179,9 @@ class ProgressBarReporter:
         ...         if item > 10:
         ...             break
         """
-        if self._renderer is None:
-            self._adopt_length_of(iterable)
         is_owned_task = self._renderer is None
         if is_owned_task:
-            self.start()
+            self._start(self._settings_for(iterable))
         try:
             for item in iterable:
                 yield item
@@ -237,8 +233,8 @@ class ProgressBarReporter:
 
     @property
     def settings(self) -> ProgressSettings:
-        """Rendering settings of the task."""
-        return self._settings
+        """Rendering settings of the running or latest task."""
+        return self._task_settings
 
     @property
     def is_active(self) -> bool:
@@ -260,7 +256,15 @@ class ProgressBarReporter:
             return ProgressBarBackend.SILENT
         return self._resolver.resolve(backend)
 
-    def _adopt_length_of(self, iterable: Iterable[object]) -> None:
+    def _start(self, settings: ProgressSettings) -> None:
+        if self._renderer is not None:
+            raise RuntimeError("a task is already running")
+        renderer = self._factory.create(self._backend, settings)
+        renderer.start()
+        self._renderer = renderer
+        self._task_settings = settings
+
+    def _settings_for(self, iterable: Iterable[object]) -> ProgressSettings:
         if self._settings.total is not None or not isinstance(iterable, Sized):
-            return
-        self._settings = replace(self._settings, total=len(iterable))
+            return self._settings
+        return replace(self._settings, total=len(iterable))

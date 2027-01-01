@@ -49,6 +49,15 @@ class TestProgressBarReporter:
         assert list(reporter.report(iter([1, 2]))) == [1, 2]
         assert reporter.settings.total is None
 
+    def test_each_report_infers_its_own_total(self) -> None:
+        reporter = self._build()
+        for length in (3, 10):
+            assert len(list(reporter.report(range(length)))) == length
+            assert reporter.settings.total == length
+        reporter.start()
+        assert reporter.settings.total is None
+        reporter.finish()
+
     def test_closing_the_report_finalizes_a_task_left_running(self) -> None:
         reporter = self._build(total=3)
         items = reporter.report([1, 2, 3])
