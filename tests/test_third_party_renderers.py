@@ -92,6 +92,7 @@ class TestThirdPartyRenderers:
             (ProgressBarBackend.RICH, 8, "100%"),
             (ProgressBarBackend.RICH, 6, "75%"),
             (ProgressBarBackend.PROGRESSBAR2, 8, "100%"),
+            (ProgressBarBackend.PROGRESSBAR2, 6, "75%"),
         ],
     )
     def test_last_line_shows_the_steps_of_the_total(
@@ -137,6 +138,20 @@ class TestThirdPartyGroupRenderers:
         ProgressBarBackend.PROGRESSBAR2,
         ProgressBarBackend.RICH,
     )
+
+    def test_progressbar2_bar_finished_early_keeps_its_steps(self) -> None:
+        if not BackendResolver().is_installed(ProgressBarBackend.PROGRESSBAR2):
+            pytest.skip("progressbar2 is not installed")
+        stream = TerminalStreamStub()
+        renderer = GroupRendererFactory(RenderEnvironment(stream)).create(
+            ProgressBarBackend.PROGRESSBAR2
+        )
+        with renderer:
+            renderer.add_bar("early", ProgressSettings(total=8, description="early"))
+            renderer.advance_bar("early", 6)
+            renderer.finish_bar("early")
+        assert "(6 of 8)" in stream.getvalue()
+        assert "(8 of 8)" not in stream.getvalue()
 
     @pytest.mark.parametrize("backend", GROUP_BACKENDS)
     def test_bars_are_added_advanced_and_finished_independently(

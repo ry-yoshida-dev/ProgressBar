@@ -50,7 +50,15 @@ class ProgressBar2Renderer(ProgressRenderer):
     def _close(self) -> None:
         if self._bar is None:
             return
-        self._bar.finish(end="\n" if self._settings.is_leave_visible else "\r")
+        total = self._settings.total
+        is_early = total is not None and self._completed < total
+        if is_early:
+            # Quick updates are not drawn, and a dirty finish draws nothing.
+            self._bar.update(self._completed, force=True)
+        # A bar finished without dirty jumps to its end.
+        self._bar.finish(
+            end="\n" if self._settings.is_leave_visible else "\r", dirty=is_early
+        )
         self._bar = None
 
     @property

@@ -56,7 +56,11 @@ class ProgressBar2GroupRenderer(ProgressGroupRenderer):
 
     def _finish_bar(self, key: str) -> None:
         multibar = self._require_multibar()
-        multibar[key].finish()
+        total = self._settings_by_key[key].total
+        # A bar finished without dirty jumps to its end.
+        multibar[key].finish(
+            dirty=total is not None and self._completed_by_key[key] < total
+        )
         if not self._settings_by_key[key].is_leave_visible:
             del multibar[key]
 
